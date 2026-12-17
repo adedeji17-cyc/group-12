@@ -1,0 +1,312 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  LECTURER
+  ADMIN
+  TECHNOLOGIST
+  STUDENT
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  UNDER_REPAIR
+  UNAVAILABLE
+  OUT_OF_SERVICE
+}
+
+enum EquipmentCondition {
+  GOOD
+  DAMAGED
+  MISSING_PARTS
+}
+
+enum Restriction {
+  NONE
+  LECTURER_ONLY
+  SUPERVISED
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COLLECTED
+  RETURN_PENDING
+  RETURNED
+}
+
+enum FaultStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum FaultSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FaultSource {
+  USER
+  INSPECTION
+  SYSTEM
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  fullName           String    @map("full_name")
+  firstName          String    @map("first_name")
+  matric             String    @unique
+  role               Role
+  email              String    @default("")
+  phone              String    @default("")
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  active             Boolean   @default(true)
+  showOnTeam         Boolean   @default(false) @map("show_on_team")
+  teamOrder          Int       @default(0) @map("team_order")
+  permissions        String[]  @default([])
+  suspendedUntil     DateTime? @map("suspended_until")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  createdById        String?   @map("created_by")
+
+  createdBy       User?          @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers    User[]         @relation("UserCreatedBy")
+  sessions        Session[]
+  bookings        Booking[]
+  decidedBookings Booking[]      @relation("BookingDecidedBy")
+  collectedBookings Booking[]    @relation("BookingCollectedBy")
+  faultReports    FaultReport[]  @relation("FaultReportedBy")
+  notifications   Notification[]
+  recoveryCodes   RecoveryCode[]
+
+  @@map("users")
+  @@index([matric])
+  @@index([role])
+  @@index([active])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  userAgent String?  @map("user_agent")
+  ip        String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+  @@index([token])
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  matric    String
+  attempts  Int      @default(0)
+  lockedUntil DateTime? @map("locked_until")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@unique([matric])
+  @@map("login_attempts")
+}
+
+model RecoveryCode {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  codeHash  String   @map("code_hash")
+  expiresAt DateTime @map("expires_at")
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("recovery_codes")
+  @@index([userId])
+}
+
+model Laboratory {
+  id       String @id @default(cuid())
+  code     String @unique
+  name     String
+  location String @default("")
+  inCharge String @default("") @map("in_charge")
+
+  equipment Equipment[]
+
+  @@map("laboratories")
+}
+
+model Equipment {
+  id            String             @id @default(cuid())
+  tag           String             @unique
+  name          String
+  category      String             @default("")
+  laboratoryId  String?            @map("laboratory_id")
+  description   String             @default("")
+  serial        String             @default("")
+  bench         String             @default("")
+  status        EquipmentStatus    @default(AVAILABLE)
+  condition     EquipmentCondition @default(GOOD)
+  restriction   Restriction        @default(NONE)
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  laboratory Laboratory?    @relation(fields: [laboratoryId], references: [id])
+  bookings   Booking[]
+  returns    EquipmentReturn[]
+  faults     FaultReport[]
+
+  @@map("equipment")
+  @@index([status])
+  @@index([laboratoryId])
+}
+
+model TimeSlot {
+  id        String @id @default(cuid())
+  startTime String @map("start_time")
+  endTime   String @map("end_time")
+  sortOrder Int    @default(0) @map("sort_order")
+
+  @@map("time_slots")
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  ref             String        @unique
+  equipmentId     String        @map("equipment_id")
+  userId          String        @map("user_id")
+  date            String
+  startTime       String        @map("start_time")
+  endTime         String        @map("end_time")
+  slotIds         String[]      @map("slot_ids")
+  purpose         String
+  supervisor      String        @default("")
+  status          BookingStatus @default(PENDING)
+  selfService     Boolean       @default(false) @map("self_service")
+  decidedById     String?       @map("decided_by")
+  decidedAt       DateTime?     @map("decided_at")
+  decisionNote    String        @default("") @map("decision_note")
+  collectedAt     DateTime?     @map("collected_at")
+  collectedById   String?       @map("collected_by")
+  returnedAt      DateTime?     @map("returned_at")
+  inspection      Json?
+  penalty         Json?
+  overduePenalty  Json?         @map("overdue_penalty")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  equipment   Equipment         @relation(fields: [equipmentId], references: [id])
+  user        User              @relation(fields: [userId], references: [id])
+  decidedBy   User?             @relation("BookingDecidedBy", fields: [decidedById], references: [id])
+  collectedBy User?             @relation("BookingCollectedBy", fields: [collectedById], references: [id])
+  returns     EquipmentReturn[]
+  faults      FaultReport[]
+
+  @@map("bookings")
+  @@index([equipmentId, date])
+  @@index([userId])
+  @@index([status])
+  @@index([date])
+}
+
+model EquipmentReturn {
+  id          String             @id @default(cuid())
+  bookingId   String             @map("booking_id")
+  equipmentId String             @map("equipment_id")
+  returnedAt  DateTime           @map("returned_at")
+  receivedBy  String             @map("received_by")
+  condition   EquipmentCondition
+  remarks     String             @default("")
+  faultId     String?            @map("fault_id")
+
+  booking   Booking   @relation(fields: [bookingId], references: [id])
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@map("equipment_returns")
+}
+
+model FaultReport {
+  id           String        @id @default(cuid())
+  ref          String        @unique
+  equipmentId  String        @map("equipment_id")
+  description  String
+  severity     FaultSeverity @default(MEDIUM)
+  reportedById String        @map("reported_by")
+  dateReported DateTime      @default(now()) @map("date_reported")
+  status       FaultStatus   @default(OPEN)
+  remarks      Json          @default("[]")
+  resolution   Json?
+  bookingId    String?       @map("booking_id")
+  source       FaultSource   @default(USER)
+
+  equipment  Equipment @relation(fields: [equipmentId], references: [id])
+  reportedBy User      @relation("FaultReportedBy", fields: [reportedById], references: [id])
+  booking    Booking?  @relation(fields: [bookingId], references: [id])
+
+  @@map("fault_reports")
+  @@index([equipmentId])
+  @@index([status])
+  @@index([reportedById])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  title     String
+  message   String
+  link      String   @default("")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id       String   @id @default(cuid())
+  at       DateTime @default(now())
+  actorId  String?  @map("actor_id")
+  actorName String  @map("actor_name")
+  action   String
+  entity   String
+  entityId String   @default("") @map("entity_id")
+  detail   String   @default("")
+
+  @@map("audit_logs")
+  @@index([at])
+  @@index([actorId])
+}
+
+model AppSettings {
+  id                  Int      @id @default(1)
+  projectName         String   @default("Group 12 Project Portal") @map("project_name")
+  lecturerInChargeId  String?  @map("lecturer_in_charge_id")
+  maxActiveBookings   Int      @default(3) @map("max_active_bookings")
+  maxAdvanceDays      Int      @default(14) @map("max_advance_days")
+  maxSlotsPerBooking  Int      @default(4) @map("max_slots_per_booking")
+  graceMinutes        Int      @default(30) @map("grace_minutes")
+  damagePenaltyDays   Int      @default(7) @map("damage_penalty_days")
+  overduePenaltyDays  Int      @default(3) @map("overdue_penalty_days")
+  strictCollectionDate Boolean @default(false) @map("strict_collection_date")
+  labDays             Int[]    @default([1, 2, 3, 4, 5]) @map("lab_days")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("application_settings")
+}

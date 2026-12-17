@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Group 12 Project Portal</title>
+<meta name="description" content="Group 12 SEN 311 project: a departmental laboratory equipment booking system.">
+<meta name="theme-color" content="#0b2a5b">
+<script>
+  /* Deep links such as /Adeshina/reports must still load /css and /js from the site root.
+     Opening index.html straight from disk (file://) keeps relative paths. */
+  if (location.protocol !== 'file:') document.write('<base href="/">');
+</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b2a5b'/%3E%3Cpath d='M26 12v16L14 50a3 3 0 0 0 2.7 4.3h30.6A3 3 0 0 0 50 50L38 28V12' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='46' cy='48' r='6' fill='%23f2a81d'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<noscript><p style="padding:24px;font-family:sans-serif">Group 12 Project Portal needs JavaScript. Turn it on in your browser and reload.</p></noscript>
+<div id="root"></div>
+<script src="config.js"></script>
+<script src="js/mock-backend.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/public.js"></script>
+<script src="js/portal.js"></script>
+<script src="js/portal-admin.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
